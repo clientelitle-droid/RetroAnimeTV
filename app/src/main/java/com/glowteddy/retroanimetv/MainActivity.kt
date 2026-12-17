@@ -86,7 +86,7 @@ class MainActivity : Activity() {
         colors()
         root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(28), dp(20), dp(28), dp(18))
+            setPadding(dp(34), dp(22), dp(34), dp(18))
             background = createWallpaperDrawable()
             isFocusable = true
         }
@@ -98,12 +98,9 @@ class MainActivity : Activity() {
             typeface = Typeface.create("sans-serif-black", Typeface.BOLD)
         }
         header.addView(brand, LinearLayout.LayoutParams(0, -2, 1f))
-        val skinButton = actionButton("Apariencia") { chooseSkin() }
-        header.addView(skinButton)
-        val wallpaperButton = actionButton("Fondos") { chooseWallpaper() }
-        header.addView(wallpaperButton)
-        val diagButton = actionButton("Dispositivo") { showDiagnostics() }
-        header.addView(diagButton)
+        header.addView(actionButton("Fondos") { chooseWallpaper() })
+        header.addView(actionButton("Skins") { chooseSkin() }, LinearLayout.LayoutParams(-2, dp(44)).apply { leftMargin = dp(8) })
+        header.addView(actionButton("⚙") { showDiagnostics() }, LinearLayout.LayoutParams(dp(48), dp(44)).apply { leftMargin = dp(8) })
         root.addView(header)
 
         title = TextView(this).apply {
@@ -287,12 +284,16 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER
             isFocusable = true
             isClickable = true
-            background = rounded(palette[3], dp(14))
-            setPadding(dp(8), dp(8), dp(8), dp(8))
+            background = rounded(Color.argb(190, 17, 15, 34), dp(18))
+            setPadding(dp(8), dp(10), dp(8), dp(10))
             setOnFocusChangeListener { v, hasFocus ->
-                v.background = rounded(if (hasFocus) palette[2] else palette[3], dp(14))
-                if (hasFocus) v.scaleX = 1.04f else v.scaleX = 1f
-                v.scaleY = if (hasFocus) 1.04f else 1f
+                v.background = GradientDrawable().apply {
+                    setColor(if (hasFocus) Color.argb(238, 74, 43, 94) else Color.argb(190, 17, 15, 34))
+                    cornerRadius = dp(18).toFloat()
+                    setStroke(dp(if (hasFocus) 3 else 1), if (hasFocus) Color.rgb(255, 190, 225) else Color.argb(70, 255, 255, 255))
+                }
+                v.animate().scaleX(if (hasFocus) 1.055f else 1f).scaleY(if (hasFocus) 1.055f else 1f).setDuration(130).start()
+                v.elevation = if (hasFocus) dp(8).toFloat() else 0f
             }
             setOnClickListener { launch(app) }
             setOnLongClickListener { appOptions(app); true }
@@ -307,7 +308,9 @@ class MainActivity : Activity() {
             textSize = 13f
             gravity = Gravity.CENTER
             maxLines = 2
-            setTextColor(palette[1])
+            ellipsize = android.text.TextUtils.TruncateAt.END
+            typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
+            setTextColor(Color.WHITE)
             setPadding(0, dp(7), 0, 0)
         }, LinearLayout.LayoutParams(-1, -2))
         return tile
