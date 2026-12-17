@@ -215,8 +215,7 @@ class MainActivity : Activity() {
     private fun createWallpaperDrawable(): android.graphics.drawable.Drawable {
         if (wallpaper == "Custom" && !customWallpaperUri.isNullOrBlank()) {
             try {
-                val uri = Uri.parse(customWallpaperUri)
-                contentResolver.openInputStream(uri)?.use { stream ->
+                contentResolver.openInputStream(Uri.parse(customWallpaperUri))?.use { stream ->
                     val bitmap = BitmapFactory.decodeStream(stream)
                     if (bitmap != null) return BitmapDrawable(resources, bitmap).apply { gravity = Gravity.FILL }
                 }
@@ -226,24 +225,23 @@ class MainActivity : Activity() {
                 customWallpaperUri = null
             }
         }
-        val colors = when (wallpaper) {
-            "Sakura" -> intArrayOf(Color.rgb(82, 39, 83), Color.rgb(205, 91, 151), Color.rgb(255, 211, 229))
-            "Magical" -> intArrayOf(Color.rgb(28, 20, 76), Color.rgb(93, 54, 143), Color.rgb(241, 137, 205))
-            "Shonen" -> intArrayOf(Color.rgb(10, 28, 61), Color.rgb(27, 87, 137), Color.rgb(242, 105, 57))
-            "Ronin" -> intArrayOf(Color.rgb(5, 25, 31), Color.rgb(14, 76, 77), Color.rgb(22, 150, 132))
-            "Retro" -> intArrayOf(Color.rgb(43, 25, 76), Color.rgb(151, 55, 105), Color.rgb(245, 139, 74))
-            "Dark" -> intArrayOf(Color.rgb(10, 12, 22), Color.rgb(24, 22, 39), Color.rgb(39, 34, 57))
+        val drawableId = when (wallpaper) {
+            "Sakura" -> R.drawable.wallpaper_sakura
+            "Magical" -> R.drawable.wallpaper_magical
+            "Shonen" -> R.drawable.wallpaper_shonen
+            "Ronin" -> R.drawable.wallpaper_ronin
+            "Retro" -> R.drawable.wallpaper_retro
+            "Dark" -> R.drawable.wallpaper_dark
             else -> when (skin) {
-                "Sakura Dream" -> intArrayOf(Color.rgb(83, 43, 78), Color.rgb(178, 83, 139), Color.rgb(255, 205, 225))
-                "Magical Pop" -> intArrayOf(Color.rgb(35, 23, 68), Color.rgb(86, 48, 128), Color.rgb(181, 85, 157))
-                "Neo Shōnen" -> intArrayOf(Color.rgb(18, 31, 51), Color.rgb(27, 72, 111), Color.rgb(150, 66, 65))
-                "Cyber Ronin" -> intArrayOf(Color.rgb(7, 24, 28), Color.rgb(13, 69, 68), Color.rgb(26, 119, 105))
-                else -> intArrayOf(Color.rgb(15, 13, 28), Color.rgb(31, 25, 48), Color.rgb(55, 37, 67))
+                "Sakura Dream" -> R.drawable.wallpaper_sakura
+                "Magical Pop" -> R.drawable.wallpaper_magical
+                "Neo Shōnen" -> R.drawable.wallpaper_shonen
+                "Cyber Ronin" -> R.drawable.wallpaper_ronin
+                else -> R.drawable.wallpaper_dark
             }
         }
-        return GradientDrawable(GradientDrawable.Orientation.TL_BR, colors).apply {
-            gradientType = GradientDrawable.LINEAR_GRADIENT
-        }
+        @Suppress("DEPRECATION")
+        return resources.getDrawable(drawableId)
     }
 
     private fun renderApps() {
