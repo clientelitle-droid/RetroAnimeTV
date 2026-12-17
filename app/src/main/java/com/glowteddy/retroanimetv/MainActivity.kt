@@ -33,6 +33,11 @@ class MainActivity : Activity() {
     private var skin = "Dark Classic"
     private var wallpaper = "Auto"
     private var customWallpaperUri: String? = null
+    private var showHero = true
+    private var showFavorites = true
+    private var showSearch = true
+    private var showCategories = true
+    private var showFooter = true
     private val wallpaperRequestCode = 7412
     private lateinit var root: LinearLayout
     private lateinit var content: LinearLayout
@@ -49,6 +54,11 @@ class MainActivity : Activity() {
         skin = prefs.getString("skin", "Dark Classic") ?: "Dark Classic"
         wallpaper = prefs.getString("wallpaper", "Auto") ?: "Auto"
         customWallpaperUri = prefs.getString("custom_wallpaper_uri", null)
+        showHero = prefs.getBoolean("show_hero", true)
+        showFavorites = prefs.getBoolean("show_favorites", true)
+        showSearch = prefs.getBoolean("show_search", true)
+        showCategories = prefs.getBoolean("show_categories", true)
+        showFooter = prefs.getBoolean("show_footer", true)
         loadApps()
         buildHome()
     }
@@ -105,7 +115,7 @@ class MainActivity : Activity() {
         header.addView(brand, LinearLayout.LayoutParams(0, -2, 1f))
         header.addView(actionButton("Fondos") { chooseWallpaper() })
         header.addView(actionButton("Skins") { chooseSkin() }, LinearLayout.LayoutParams(-2, dp(44)).apply { leftMargin = dp(8) })
-        header.addView(actionButton("⚙") { showDiagnostics() }, LinearLayout.LayoutParams(dp(48), dp(44)).apply { leftMargin = dp(8) })
+        header.addView(actionButton("⚙") { showCustomization() }, LinearLayout.LayoutParams(dp(48), dp(44)).apply { leftMargin = dp(8) })
         root.addView(header)
 
         val page = ScrollView(this).apply { isFillViewport = true; overScrollMode = View.OVER_SCROLL_NEVER }
@@ -142,9 +152,9 @@ class MainActivity : Activity() {
             search.setText("")
             content.requestFocus()
         })
-        pageContent.addView(hero, LinearLayout.LayoutParams(-1, dp(170)).apply { bottomMargin = dp(22) })
+        if (showHero) pageContent.addView(hero, LinearLayout.LayoutParams(-1, dp(170)).apply { bottomMargin = dp(22) })
 
-        if (favorites.isNotEmpty()) {
+        if (showFavorites && favorites.isNotEmpty()) {
             sectionHeading(pageContent, "ACCESO RÁPIDO", "Tus aplicaciones favoritas")
             val favScroll = HorizontalScrollView(this).apply {
                 isHorizontalScrollBarEnabled = false
@@ -173,7 +183,7 @@ class MainActivity : Activity() {
                 override fun afterTextChanged(s: Editable?) {}
             })
         }
-        pageContent.addView(search, LinearLayout.LayoutParams(-1, dp(48)).apply { bottomMargin = dp(12) })
+        if (showSearch) pageContent.addView(search, LinearLayout.LayoutParams(-1, dp(48)).apply { bottomMargin = dp(12) })
 
         val categories = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -183,7 +193,7 @@ class MainActivity : Activity() {
             categories.addView(actionButton(cat) { selectedCategory = cat; renderApps() },
                 LinearLayout.LayoutParams(-2, dp(40)).apply { rightMargin = dp(8) })
         }
-        pageContent.addView(categories)
+        if (showCategories) pageContent.addView(categories)
 
         content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -192,7 +202,7 @@ class MainActivity : Activity() {
         pageContent.addView(content)
         page.addView(pageContent)
         root.addView(page, LinearLayout.LayoutParams(-1, 0, 1f))
-        root.addView(TextView(this).apply {
+        if (showFooter) root.addView(TextView(this).apply {
             text = "CONTROL REMOTO  •  OK: ABRIR  •  MANTENER OK: OPCIONES"
             textSize = 10f
             letterSpacing = 0.08f
@@ -331,11 +341,24 @@ class MainActivity : Activity() {
             content.addView(TextView(this).apply { text = "No hay aplicaciones en esta sección."; textSize = 18f; setTextColor(palette[1]); setPadding(dp(12), dp(25), 0, 0) })
             return
         }
+        val screenWidthDp = (resources.displayMetrics.widthPixels / resources.displayMetrics.density).toInt()
+        val columns = when {
+            screenWidthDp >= 1200 -> 6
+            screenWidthDp >= 900 -> 5
+            screenWidthDp >= 650 -> 4
+            else -> 3
+        }
+        val sidePadding = 68
+        val tileGap = 12
+        val tileWidth = ((screenWidthDp - sidePadding - tileGap * (columns - 1)) / columns).coerceAtLeast(104)
         var row = newAppRow()
         filtered.forEachIndexed { index, app ->
             val tile = appTile(app)
-            row.addView(tile, LinearLayout.LayoutParams(dp(142), dp(132)).apply { rightMargin = dp(12); bottomMargin = dp(12) })
-            if ((index + 1) % 5 == 0) {
+            row.addView(tile, LinearLayout.LayoutParams(dp(tileWidth), dp(142)).apply {
+                rightMargin = dp(tileGap)
+                bottomMargin = dp(12)
+            })
+            if ((index + 1) % columns == 0) {
                 content.addView(row)
                 row = newAppRow()
             }
@@ -359,8 +382,10 @@ class MainActivity : Activity() {
                     cornerRadius = dp(18).toFloat()
                     setStroke(dp(if (hasFocus) 3 else 1), if (hasFocus) Color.rgb(255, 190, 225) else Color.argb(70, 255, 255, 255))
                 }
-                v.animate().scaleX(if (hasFocus) 1.055f else 1f).scaleY(if (hasFocus) 1.055f else 1f).setDuration(130).start()
-                v.elevation = if (hasFocus) dp(8).toFloat() else 0f
+                v.animate().cancel()
+                v.animate().scaleX(if (hasFocus) 1.025f else 1f).scaleY(if (hasFocus) 1.025f else 1f)
+                    .setDuration(110).start()
+                v.elevation = if (hasFocus) dp(5).toFloat() else 0f
             }
             setOnClickListener { launch(app) }
             setOnLongClickListener { appOptions(app); true }
@@ -413,6 +438,47 @@ class MainActivity : Activity() {
             dialog.dismiss()
             buildHome()
         }.setNegativeButton("Cancelar", null).show()
+    }
+
+    private fun showCustomization() {
+        val panel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(22), dp(8), dp(22), dp(4))
+        }
+        val switches = listOf(
+            Triple("show_hero", "Banner principal", showHero),
+            Triple("show_favorites", "Fila de favoritos", showFavorites),
+            Triple("show_search", "Buscador", showSearch),
+            Triple("show_categories", "Categorías rápidas", showCategories),
+            Triple("show_footer", "Ayuda del control remoto", showFooter)
+        )
+        val boxes = mutableListOf<Pair<String, CheckBox>>()
+        switches.forEach { (key, label, enabled) ->
+            val check = CheckBox(this).apply {
+                text = label
+                textSize = 15f
+                setTextColor(Color.WHITE)
+                isChecked = enabled
+                buttonTintList = android.content.res.ColorStateList.valueOf(palette[2])
+            }
+            panel.addView(check)
+            boxes.add(key to check)
+        }
+        AlertDialog.Builder(this)
+            .setTitle("Personalizar pantalla")
+            .setView(panel)
+            .setPositiveButton("Guardar") { _, _ ->
+                boxes.forEach { (key, check) -> prefs.edit().putBoolean(key, check.isChecked).apply() }
+                showHero = boxes.first { it.first == "show_hero" }.second.isChecked
+                showFavorites = boxes.first { it.first == "show_favorites" }.second.isChecked
+                showSearch = boxes.first { it.first == "show_search" }.second.isChecked
+                showCategories = boxes.first { it.first == "show_categories" }.second.isChecked
+                showFooter = boxes.first { it.first == "show_footer" }.second.isChecked
+                buildHome()
+            }
+            .setNegativeButton("Cancelar", null)
+            .setNeutralButton("Diagnóstico") { _, _ -> showDiagnostics() }
+            .show()
     }
 
     private fun showDiagnostics() {
