@@ -165,21 +165,19 @@ class MainActivity : Activity() {
             content.addView(TextView(this).apply { text = "No hay aplicaciones en esta sección."; textSize = 18f; setTextColor(palette[1]); setPadding(dp(12), dp(25), 0, 0) })
             return
         }
-        val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        var row = newAppRow()
         filtered.forEachIndexed { index, app ->
             val tile = appTile(app)
             row.addView(tile, LinearLayout.LayoutParams(dp(142), dp(132)).apply { rightMargin = dp(12); bottomMargin = dp(12) })
             if ((index + 1) % 5 == 0) {
                 content.addView(row)
-                val next = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-                // Continue the next visual row through the mutable reference below.
-                rowHolder = next
+                row = newAppRow()
             }
         }
         if (row.childCount > 0) content.addView(row)
     }
 
-    private var rowHolder: LinearLayout? = null
+    private fun newAppRow() = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
 
     private fun appTile(app: TvApp): View {
         val tile = LinearLayout(this).apply {
