@@ -115,7 +115,7 @@ class MainActivity : Activity() {
         search = EditText(this).apply {
             hint = "Buscar aplicaciones…"
             textSize = 17f
-            singleLine = true
+            setSingleLine(true)
             setTextColor(palette[1])
             setHintTextColor(palette[1].withAlpha(130))
             setPadding(dp(14), dp(8), dp(14), dp(8))
