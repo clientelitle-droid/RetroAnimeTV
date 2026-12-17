@@ -393,7 +393,7 @@ class MainActivity : Activity() {
         val cached = tileCache[cacheKey]
         if (cached != null) {
             (cached.parent as? ViewGroup)?.removeView(cached)
-            (cached.getChildAt(1) as? TextView)?.text =
+            ((cached as? ViewGroup)?.getChildAt(1) as? TextView)?.text =
                 (if (app.packageName in favorites) "★ " else "") + app.label
             return cached
         }
