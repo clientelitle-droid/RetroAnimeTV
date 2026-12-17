@@ -90,12 +90,17 @@ class MainActivity : Activity() {
             background = createWallpaperDrawable()
             isFocusable = true
         }
-        val header = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+
+        val header = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
         val brand = TextView(this).apply {
             text = "🧸  RETRO ANIME TV"
-            textSize = 24f
-            setTextColor(palette[1])
+            textSize = 23f
+            setTextColor(Color.WHITE)
             typeface = Typeface.create("sans-serif-black", Typeface.BOLD)
+            letterSpacing = 0.06f
         }
         header.addView(brand, LinearLayout.LayoutParams(0, -2, 1f))
         header.addView(actionButton("Fondos") { chooseWallpaper() })
@@ -103,57 +108,121 @@ class MainActivity : Activity() {
         header.addView(actionButton("⚙") { showDiagnostics() }, LinearLayout.LayoutParams(dp(48), dp(44)).apply { leftMargin = dp(8) })
         root.addView(header)
 
-        title = TextView(this).apply {
-            text = "Tu universo, en pantalla grande"
-            textSize = 27f
-            typeface = Typeface.DEFAULT_BOLD
-            setTextColor(palette[1])
-            setPadding(0, dp(22), 0, dp(3))
+        val page = ScrollView(this).apply { isFillViewport = true; overScrollMode = View.OVER_SCROLL_NEVER }
+        val pageContent = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(0, dp(22), 0, dp(18))
         }
-        root.addView(title)
-        subtitle = TextView(this).apply {
-            text = "${apps.size} aplicaciones disponibles  •  Control remoto listo"
-            textSize = 14f
-            setTextColor(palette[2])
-            setPadding(0, 0, 0, dp(14))
-        }
-        root.addView(subtitle)
 
+        val hero = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(26), dp(20), dp(26), dp(20))
+            background = GradientDrawable(
+                GradientDrawable.Orientation.LEFT_RIGHT,
+                intArrayOf(Color.argb(225, 12, 12, 28), Color.argb(175, 34, 20, 48), Color.argb(55, 34, 20, 48))
+            ).apply { cornerRadius = dp(22).toFloat() }
+        }
+        hero.addView(TextView(this).apply {
+            text = "TU UNIVERSO,\nEN PANTALLA GRANDE"
+            textSize = 27f
+            setTextColor(Color.WHITE)
+            typeface = Typeface.create("sans-serif-black", Typeface.BOLD)
+            setShadowLayer(7f, 0f, 2f, Color.BLACK)
+        })
+        hero.addView(TextView(this).apply {
+            text = "${apps.size} aplicaciones • Tu colección, a tu manera"
+            textSize = 14f
+            setTextColor(Color.rgb(245, 224, 240))
+            setPadding(0, dp(8), 0, dp(12))
+        })
+        hero.addView(actionButton("EXPLORAR  ›") {
+            selectedCategory = "Todas"
+            query = ""
+            search.setText("")
+            content.requestFocus()
+        })
+        pageContent.addView(hero, LinearLayout.LayoutParams(-1, dp(170)).apply { bottomMargin = dp(22) })
+
+        if (favorites.isNotEmpty()) {
+            sectionHeading(pageContent, "ACCESO RÁPIDO", "Tus aplicaciones favoritas")
+            val favScroll = HorizontalScrollView(this).apply {
+                isHorizontalScrollBarEnabled = false
+                overScrollMode = View.OVER_SCROLL_NEVER
+            }
+            val favRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+            apps.filter { it.packageName in favorites && it.packageName !in hidden }.forEach { app ->
+                favRow.addView(appTile(app), LinearLayout.LayoutParams(dp(160), dp(138)).apply { rightMargin = dp(12) })
+            }
+            favScroll.addView(favRow)
+            pageContent.addView(favScroll, LinearLayout.LayoutParams(-1, dp(148)).apply { bottomMargin = dp(20) })
+        }
+
+        sectionHeading(pageContent, "BIBLIOTECA", "${apps.count { it.packageName !in hidden }} aplicaciones")
         search = EditText(this).apply {
-            hint = "Buscar aplicaciones…"
-            textSize = 17f
+            hint = "⌕   Buscar aplicaciones…"
+            textSize = 16f
             setSingleLine(true)
-            setTextColor(palette[1])
-            setHintTextColor(palette[1].withAlpha(130))
-            setPadding(dp(14), dp(8), dp(14), dp(8))
-            background = rounded(palette[3], dp(12))
+            setTextColor(Color.WHITE)
+            setHintTextColor(Color.LTGRAY)
+            setPadding(dp(16), dp(8), dp(16), dp(8))
+            background = rounded(Color.argb(170, 16, 15, 32), dp(14))
             addTextChangedListener(object : TextWatcher {
                 override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
                 override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) { query = s?.toString().orEmpty(); renderApps() }
                 override fun afterTextChanged(s: Editable?) {}
             })
         }
-        root.addView(search, LinearLayout.LayoutParams(-1, dp(48)))
-        val categories = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, dp(12), 0, dp(8)) }
+        pageContent.addView(search, LinearLayout.LayoutParams(-1, dp(48)).apply { bottomMargin = dp(12) })
+
+        val categories = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(0, 0, 0, dp(12))
+        }
         listOf("Todas", "Favoritas", "Multimedia", "Juegos", "Herramientas").forEach { cat ->
-            categories.addView(actionButton(cat) { selectedCategory = cat; renderApps() }, LinearLayout.LayoutParams(-2, dp(42)).apply { rightMargin = dp(8) })
+            categories.addView(actionButton(cat) { selectedCategory = cat; renderApps() },
+                LinearLayout.LayoutParams(-2, dp(40)).apply { rightMargin = dp(8) })
         }
-        root.addView(categories)
-        val scroll = ScrollView(this).apply { isFillViewport = true; overScrollMode = View.OVER_SCROLL_NEVER }
-        content = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(0, dp(4), 0, dp(16)) }
-        scroll.addView(content)
-        root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
-        val footer = TextView(this).apply {
-            text = "OK: abrir  •  Mantén pulsado: opciones  •  ⚙ Ajustes del sistema"
-            textSize = 12f
-            setTextColor(palette[1].withAlpha(170))
+        pageContent.addView(categories)
+
+        content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(0, dp(4), 0, dp(18))
+        }
+        pageContent.addView(content)
+        page.addView(pageContent)
+        root.addView(page, LinearLayout.LayoutParams(-1, 0, 1f))
+        root.addView(TextView(this).apply {
+            text = "CONTROL REMOTO  •  OK: ABRIR  •  MANTENER OK: OPCIONES"
+            textSize = 10f
+            letterSpacing = 0.08f
+            setTextColor(Color.LTGRAY)
             setPadding(0, dp(10), 0, 0)
-        }
-        root.addView(footer)
+        })
         setContentView(root)
         renderApps()
     }
 
+    private fun sectionHeading(parent: LinearLayout, heading: String, detail: String) {
+        val line = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(0, 0, 0, dp(10))
+        }
+        line.addView(TextView(this).apply {
+            text = heading
+            textSize = 14f
+            letterSpacing = 0.12f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(Color.WHITE)
+        }, LinearLayout.LayoutParams(0, -2, 1f))
+        line.addView(TextView(this).apply {
+            text = detail
+            textSize = 12f
+            setTextColor(Color.LTGRAY)
+        })
+        parent.addView(line)
+    }
 
     private fun chooseWallpaper() {
         val options = arrayOf(
