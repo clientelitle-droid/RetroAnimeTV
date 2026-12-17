@@ -16,3 +16,6 @@ El workflow **Android CI** compila con JDK 17, Gradle 8.9 y Android SDK 35. El A
 
 ## Nota
 El proyecto está diseñado para instalación directa en TV Box. La firma inicial de CI es de depuración; para actualizaciones firmadas de forma persistente se configurará una clave de lanzamiento privada en GitHub Actions.
+
+
+CI is configured for automated APK verification.
