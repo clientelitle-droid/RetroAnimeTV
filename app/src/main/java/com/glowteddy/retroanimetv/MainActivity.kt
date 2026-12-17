@@ -5,6 +5,9 @@ import android.app.AlertDialog
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Color
+import android.graphics.BitmapFactory
+import android.graphics.drawable.BitmapDrawable
+import android.net.Uri
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
@@ -28,6 +31,9 @@ class MainActivity : Activity() {
     private var selectedCategory = "Todas"
     private var query = ""
     private var skin = "Dark Classic"
+    private var wallpaper = "Auto"
+    private var customWallpaperUri: String? = null
+    private val wallpaperRequestCode = 7412
     private lateinit var root: LinearLayout
     private lateinit var content: LinearLayout
     private lateinit var search: EditText
@@ -41,6 +47,8 @@ class MainActivity : Activity() {
         favorites.addAll(prefs.getStringSet("favorites", emptySet()) ?: emptySet())
         hidden.addAll(prefs.getStringSet("hidden", emptySet()) ?: emptySet())
         skin = prefs.getString("skin", "Dark Classic") ?: "Dark Classic"
+        wallpaper = prefs.getString("wallpaper", "Auto") ?: "Auto"
+        customWallpaperUri = prefs.getString("custom_wallpaper_uri", null)
         loadApps()
         buildHome()
     }
@@ -79,7 +87,7 @@ class MainActivity : Activity() {
         root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(28), dp(20), dp(28), dp(18))
-            setBackgroundColor(palette[0])
+            background = createWallpaperDrawable()
             isFocusable = true
         }
         val header = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
@@ -92,6 +100,8 @@ class MainActivity : Activity() {
         header.addView(brand, LinearLayout.LayoutParams(0, -2, 1f))
         val skinButton = actionButton("Apariencia") { chooseSkin() }
         header.addView(skinButton)
+        val wallpaperButton = actionButton("Fondos") { chooseWallpaper() }
+        header.addView(wallpaperButton)
         val diagButton = actionButton("Dispositivo") { showDiagnostics() }
         header.addView(diagButton)
         root.addView(header)
@@ -145,6 +155,98 @@ class MainActivity : Activity() {
         root.addView(footer)
         setContentView(root)
         renderApps()
+    }
+
+
+    private fun chooseWallpaper() {
+        val options = arrayOf(
+            "Automático (según skin)",
+            "Sakura: jardín de pétalos",
+            "Magical: cielo de fantasía",
+            "Shōnen: energía y aventura",
+            "Ronin: neón japonés",
+            "Retro: atardecer arcade",
+            "Oscuro: noche minimalista",
+            "Elegir imagen de galería"
+        )
+        AlertDialog.Builder(this)
+            .setTitle("Fondos de pantalla")
+            .setItems(options) { _, which ->
+                if (which == options.lastIndex) {
+                    val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                        addCategory(Intent.CATEGORY_OPENABLE)
+                        type = "image/*"
+                    }
+                    try { startActivityForResult(intent, wallpaperRequestCode) }
+                    catch (_: Exception) { Toast.makeText(this, "No se pudo abrir la galería", Toast.LENGTH_SHORT).show() }
+                } else {
+                    wallpaper = when (which) {
+                        0 -> "Auto"
+                        1 -> "Sakura"
+                        2 -> "Magical"
+                        3 -> "Shonen"
+                        4 -> "Ronin"
+                        5 -> "Retro"
+                        else -> "Dark"
+                    }
+                    customWallpaperUri = null
+                    prefs.edit().putString("wallpaper", wallpaper).remove("custom_wallpaper_uri").apply()
+                    buildHome()
+                }
+            }.show()
+    }
+
+    @Deprecated("Deprecated in Android API; retained for Android 5+ compatibility")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == wallpaperRequestCode && resultCode == RESULT_OK) {
+            val uri = data?.data ?: return
+            try {
+                val flags = data.flags and (Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+                contentResolver.takePersistableUriPermission(uri, flags and Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                customWallpaperUri = uri.toString()
+                wallpaper = "Custom"
+                prefs.edit().putString("wallpaper", wallpaper)
+                    .putString("custom_wallpaper_uri", customWallpaperUri).apply()
+                buildHome()
+            } catch (_: Exception) {
+                Toast.makeText(this, "No se pudo guardar esa imagen. Prueba con otra.", Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
+    private fun createWallpaperDrawable(): android.graphics.drawable.Drawable {
+        if (wallpaper == "Custom" && !customWallpaperUri.isNullOrBlank()) {
+            try {
+                val uri = Uri.parse(customWallpaperUri)
+                contentResolver.openInputStream(uri)?.use { stream ->
+                    val bitmap = BitmapFactory.decodeStream(stream)
+                    if (bitmap != null) return BitmapDrawable(resources, bitmap).apply { gravity = Gravity.FILL }
+                }
+            } catch (_: Exception) {
+                prefs.edit().remove("custom_wallpaper_uri").putString("wallpaper", "Auto").apply()
+                wallpaper = "Auto"
+                customWallpaperUri = null
+            }
+        }
+        val colors = when (wallpaper) {
+            "Sakura" -> intArrayOf(Color.rgb(82, 39, 83), Color.rgb(205, 91, 151), Color.rgb(255, 211, 229))
+            "Magical" -> intArrayOf(Color.rgb(28, 20, 76), Color.rgb(93, 54, 143), Color.rgb(241, 137, 205))
+            "Shonen" -> intArrayOf(Color.rgb(10, 28, 61), Color.rgb(27, 87, 137), Color.rgb(242, 105, 57))
+            "Ronin" -> intArrayOf(Color.rgb(5, 25, 31), Color.rgb(14, 76, 77), Color.rgb(22, 150, 132))
+            "Retro" -> intArrayOf(Color.rgb(43, 25, 76), Color.rgb(151, 55, 105), Color.rgb(245, 139, 74))
+            "Dark" -> intArrayOf(Color.rgb(10, 12, 22), Color.rgb(24, 22, 39), Color.rgb(39, 34, 57))
+            else -> when (skin) {
+                "Sakura Dream" -> intArrayOf(Color.rgb(83, 43, 78), Color.rgb(178, 83, 139), Color.rgb(255, 205, 225))
+                "Magical Pop" -> intArrayOf(Color.rgb(35, 23, 68), Color.rgb(86, 48, 128), Color.rgb(181, 85, 157))
+                "Neo Shōnen" -> intArrayOf(Color.rgb(18, 31, 51), Color.rgb(27, 72, 111), Color.rgb(150, 66, 65))
+                "Cyber Ronin" -> intArrayOf(Color.rgb(7, 24, 28), Color.rgb(13, 69, 68), Color.rgb(26, 119, 105))
+                else -> intArrayOf(Color.rgb(15, 13, 28), Color.rgb(31, 25, 48), Color.rgb(55, 37, 67))
+            }
+        }
+        return GradientDrawable(GradientDrawable.Orientation.TL_BR, colors).apply {
+            gradientType = GradientDrawable.LINEAR_GRADIENT
+        }
     }
 
     private fun renderApps() {
