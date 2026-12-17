@@ -355,7 +355,7 @@ class MainActivity : Activity() {
         filtered.forEachIndexed { index, app ->
             val tile = appTile(app)
             row.addView(tile, LinearLayout.LayoutParams(dp(tileWidth), dp(142)).apply {
-                rightMargin = dp(tileGap)
+                rightMargin = if ((index + 1) % columns == 0 || index == filtered.lastIndex) 0 else dp(tileGap)
                 bottomMargin = dp(12)
             })
             if ((index + 1) % columns == 0) {
