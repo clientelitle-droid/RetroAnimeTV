@@ -11,6 +11,8 @@ import android.net.Uri
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
@@ -28,6 +30,9 @@ class MainActivity : Activity() {
     private val apps = mutableListOf<TvApp>()
     private val favorites = linkedSetOf<String>()
     private val hidden = linkedSetOf<String>()
+    private val tileCache = mutableMapOf<String, View>()
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private var searchRenderTask: Runnable? = null
     private var selectedCategory = "Todas"
     private var query = ""
     private var skin = "Dark Classic"
@@ -162,7 +167,7 @@ class MainActivity : Activity() {
             }
             val favRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
             apps.filter { it.packageName in favorites && it.packageName !in hidden }.forEach { app ->
-                favRow.addView(appTile(app), LinearLayout.LayoutParams(dp(160), dp(138)).apply { rightMargin = dp(12) })
+                favRow.addView(appTile(app, compact = true), LinearLayout.LayoutParams(dp(160), dp(138)).apply { rightMargin = dp(12) })
             }
             favScroll.addView(favRow)
             pageContent.addView(favScroll, LinearLayout.LayoutParams(-1, dp(148)).apply { bottomMargin = dp(20) })
@@ -179,7 +184,12 @@ class MainActivity : Activity() {
             background = rounded(Color.argb(170, 16, 15, 32), dp(14))
             addTextChangedListener(object : TextWatcher {
                 override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
-                override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) { query = s?.toString().orEmpty(); renderApps() }
+                override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
+                    query = s?.toString().orEmpty()
+                    searchRenderTask?.let(mainHandler::removeCallbacks)
+                    searchRenderTask = Runnable { renderApps() }
+                    mainHandler.postDelayed(searchRenderTask!!, 110L)
+                }
                 override fun afterTextChanged(s: Editable?) {}
             })
         }
@@ -295,7 +305,17 @@ class MainActivity : Activity() {
         if (wallpaper == "Custom" && !customWallpaperUri.isNullOrBlank()) {
             try {
                 contentResolver.openInputStream(Uri.parse(customWallpaperUri))?.use { stream ->
-                    val bitmap = BitmapFactory.decodeStream(stream)
+                    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                    BitmapFactory.decodeStream(stream, null, bounds)
+                    val targetWidth = resources.displayMetrics.widthPixels.coerceAtLeast(1)
+                    val targetHeight = resources.displayMetrics.heightPixels.coerceAtLeast(1)
+                    var sample = 1
+                    while (bounds.outWidth / (sample * 2) >= targetWidth &&
+                        bounds.outHeight / (sample * 2) >= targetHeight) sample *= 2
+                    val options = BitmapFactory.Options().apply { inSampleSize = sample }
+                    val bitmap = contentResolver.openInputStream(Uri.parse(customWallpaperUri))?.use {
+                        BitmapFactory.decodeStream(it, null, options)
+                    }
                     if (bitmap != null) return BitmapDrawable(resources, bitmap).apply { gravity = Gravity.FILL }
                 }
             } catch (_: Exception) {
@@ -368,7 +388,15 @@ class MainActivity : Activity() {
 
     private fun newAppRow() = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
 
-    private fun appTile(app: TvApp): View {
+    private fun appTile(app: TvApp, compact: Boolean = false): View {
+        val cacheKey = app.packageName + if (compact) ":compact" else ":grid"
+        val cached = tileCache[cacheKey]
+        if (cached != null) {
+            (cached.parent as? ViewGroup)?.removeView(cached)
+            (cached.getChildAt(1) as? TextView)?.text =
+                (if (app.packageName in favorites) "★ " else "") + app.label
+            return cached
+        }
         val tile = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
@@ -405,6 +433,7 @@ class MainActivity : Activity() {
             setTextColor(Color.WHITE)
             setPadding(0, dp(7), 0, 0)
         }, LinearLayout.LayoutParams(-1, -2))
+        tileCache[cacheKey] = tile
         return tile
     }
 
@@ -516,5 +545,10 @@ class MainActivity : Activity() {
     private fun Int.withAlpha(alpha: Int): Int = Color.argb(alpha.coerceIn(0,255), Color.red(this), Color.green(this), Color.blue(this))
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
     private fun matches(app: TvApp, words: List<String>) = words.any { app.label.contains(it, true) || app.packageName.contains(it, true) }
+    override fun onDestroy() {
+        searchRenderTask?.let(mainHandler::removeCallbacks)
+        super.onDestroy()
+    }
+
     private fun saveLists() { prefs.edit().putStringSet("favorites", favorites.toSet()).putStringSet("hidden", hidden.toSet()).apply() }
 }
