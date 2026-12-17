@@ -1,0 +1,58 @@
+name: Android CI
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android SDK 35
+        run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+
+      - name: Set up Gradle 8.9
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Build APK
+        run: gradle --no-daemon assembleDebug
+
+      - name: Prepare and verify APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p release
+          cp app/build/outputs/apk/debug/app-debug.apk release/RetroAnimeTV.apk
+          "$ANDROID_HOME/build-tools/35.0.0/zipalign" -c -v 4 release/RetroAnimeTV.apk
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs release/RetroAnimeTV.apk
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging release/RetroAnimeTV.apk | tee release/apk-badging.txt
+          grep -q "package: name='com.glowteddy.retroanimetv'" release/apk-badging.txt
+          grep -q "sdkVersion:'21'" release/apk-badging.txt
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: RetroAnimeTV
+          path: release/RetroAnimeTV.apk
+          if-no-files-found: error
+          retention-days: 14
